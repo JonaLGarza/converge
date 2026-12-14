@@ -20,12 +20,16 @@ const BANNED = [
   [/\b(setTimeout|setInterval|setImmediate|queueMicrotask|requestAnimationFrame)\b/, "timers"],
 ];
 
-/** Blanks out comments and string contents so prose never trips the check, keeping line numbers. */
+/**
+ * Blanks out comments and quoted string contents so prose never trips the check, keeping line
+ * numbers. Template literals are deliberately NOT blanked: their `${...}` parts are code, so
+ * `${Math.random()}` must still be caught (stricter is safer here).
+ */
 function stripCommentsAndStrings(src) {
   return src
     .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
     .replace(/\/\/.*$/gm, "")
-    .replace(/(["'`])(?:\\.|(?!\1)[^\\\n])*\1/g, (m) => m[0] + " ".repeat(m.length - 2) + m[0]);
+    .replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1/g, (m) => m[0] + " ".repeat(m.length - 2) + m[0]);
 }
 
 function* walk(dir) {

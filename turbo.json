@@ -7,7 +7,7 @@
       "outputs": ["dist/**", "*.tsbuildinfo"]
     },
     "typecheck": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "build"],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "../../tsconfig.base.json"],
       "outputs": [".tsbuild/**"]
     },

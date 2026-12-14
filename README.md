@@ -25,14 +25,15 @@ a small relay server that never needs to understand the document.
 ## Why this is hard
 
 CRDTs are easy to demo and hard to get right. The interesting failures only appear under
-concurrency nobody typed on purpose:
+concurrency nobody typed on purpose. These are the properties the ADRs commit to; the
+[roadmap](#status-and-roadmap) says which of them exist in code today.
 
 - **Convergence under any delivery order.** Updates arrive out of causal order, duplicated, split
   at arbitrary boundaries, or after a partition heals. Every replica must still reach
   *byte-identical* state, not just the same visible JSON.
 - **Interleaving.** Two people typing at the same spot must not produce `HWeolrllod`. Converge uses
-  FugueMax (Weidner & Kleppmann, 2023), which is proven maximally non-interleaving, and tests the
-  precise run-contiguity statements that are actually achievable.
+  FugueMax (Weidner & Kleppmann, 2023), which is proven maximally non-interleaving, and the phase-1
+  gate will test the precise run-contiguity statements that are actually achievable.
 - **Intent, not just convergence.** A concurrent move and recolour of the same shape must both
   survive, and no shape may end up at a position nobody chose. Properties are grouped into LWW
   registers by user intent (`xy`, `size`, `parentZ`, ...).
@@ -42,8 +43,8 @@ concurrency nobody typed on purpose:
 - **Reproducibility.** A random-testing gate is only worth something if every failure replays
   bit-for-bit. All randomness and time in the core are injected, enforced by a CI check.
 - **Is the gate meaningful?** Passing 10,000 random scenarios proves little if the generator is
-  weak. The gate also tracks coverage labels and must *fail* against ~10 deliberately broken
-  mutants of the core.
+  weak. The phase-1 gate will also track coverage labels and must *fail* against ~10 deliberately
+  broken mutants of the core.
 
 ## Architecture
 
@@ -84,7 +85,8 @@ Key decisions, each recorded as an ADR:
 | [0005](docs/adr/0005-core-api.md) | `Doc` API: transactions, coalescing, events, injected `rng`/`now`/`clientId`, determinism rules |
 | [0006](docs/adr/0006-testing-strategy.md) | Scenario JSON reproducers, network model, invariants, oracles, coverage labels, mutants, corpus |
 
-Every ADR went through three independent reviews; the 80 findings and how each was resolved are in
+ADRs 0001-0004 went through three independent reviews, and ADRs 0005-0006 were written to close
+gaps those reviews found; the 80 findings and how each was resolved are in
 [`docs/adr/reviews/resolution.md`](docs/adr/reviews/resolution.md).
 
 ## Status and roadmap

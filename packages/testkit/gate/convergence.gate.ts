@@ -10,8 +10,15 @@ import config from "./seeds.json" with { type: "json" };
  * `scenarios / seeds.length` generated scenarios through the runner and the invariants of
  * ADR 0006 §4. For now it only proves the plumbing: seeds, sharding and the generator.
  */
-const [shard, total] = (process.env["CONVERGE_SHARD"] ?? "1/1").split("/").map(Number) as [number, number];
+const shardSpec = process.env["CONVERGE_SHARD"] ?? "1/1";
+const shardMatch = /^(\d+)\/(\d+)$/.exec(shardSpec);
+const shard = Number(shardMatch?.[1]);
+const total = Number(shardMatch?.[2]);
+if (!shardMatch || shard < 1 || shard > total) {
+  throw new Error(`CONVERGE_SHARD must be "i/n" with 1 <= i <= n, got "${shardSpec}"`);
+}
 const seeds = config.seeds.filter((_, i) => i % total === shard - 1);
+if (seeds.length === 0) throw new Error(`shard ${shardSpec} selects no seeds; the gate would pass vacuously`);
 const perSeed = 50;
 
 describe(`convergence gate shard ${shard}/${total}`, () => {
