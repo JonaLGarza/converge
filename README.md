@@ -1,0 +1,147 @@
+# Converge
+
+**A local-first CRDT sync engine and a real-time collaborative canvas, built in the open, with a
+correctness gate you can re-run yourself.**
+
+> **Status: phase 0 (foundation) complete.** The monorepo, toolchain, CI, the public API surface
+> of the core and the test harness skeleton are in place. **The CRDT itself is not implemented
+> yet**: `Doc` constructs and injects its dependencies, and every other method throws
+> `NotImplementedError` pointing at the ADR section that specifies it. See the
+> [roadmap](#status-and-roadmap) for exactly what exists today.
+
+## Vision
+
+Figma-style multiplayer where the network is optional. Every client holds the full document,
+edits apply instantly and offline, and replicas converge whenever they talk to each other, through
+a small relay server that never needs to understand the document.
+
+- **`@converge/core`**: a dependency-free TypeScript CRDT. FugueMax sequences, last-writer-wins
+  maps, atomic transactions, change events shaped for a renderer, and a canonical state encoding.
+- **A collaborative canvas** on top of it: shapes, z-order, groups, presence, undo.
+- **A Rust relay server** (phase 2) that appends opaque blocks to a durable log and serves catch-up.
+- **A test harness that tries hard to break all of the above**, and a public gate that has to pass
+  before each phase is called done.
+
+## Why this is hard
+
+CRDTs are easy to demo and hard to get right. The interesting failures only appear under
+concurrency nobody typed on purpose:
+
+- **Convergence under any delivery order.** Updates arrive out of causal order, duplicated, split
+  at arbitrary boundaries, or after a partition heals. Every replica must still reach
+  *byte-identical* state, not just the same visible JSON.
+- **Interleaving.** Two people typing at the same spot must not produce `HWeolrllod`. Converge uses
+  FugueMax (Weidner & Kleppmann, 2023), which is proven maximally non-interleaving, and tests the
+  precise run-contiguity statements that are actually achievable.
+- **Intent, not just convergence.** A concurrent move and recolour of the same shape must both
+  survive, and no shape may end up at a position nobody chose. Properties are grouped into LWW
+  registers by user intent (`xy`, `size`, `parentZ`, ...).
+- **Offline for a week.** Pure Lamport clocks make long-offline edits always lose. Converge
+  lower-bounds Lamport by an injected wall clock, so who wins is sensible while convergence never
+  depends on the clock.
+- **Reproducibility.** A random-testing gate is only worth something if every failure replays
+  bit-for-bit. All randomness and time in the core are injected, enforced by a CI check.
+- **Is the gate meaningful?** Passing 10,000 random scenarios proves little if the generator is
+  weak. The gate also tracks coverage labels and must *fail* against ~10 deliberately broken
+  mutants of the core.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser["Browser (each replica)"]
+    web["apps/web<br/>Vite + React"]
+    canvas["@converge/canvas<br/>scene mirror + renderer<br/><i>phase 3</i>"]
+    core["@converge/core<br/>FugueMax lists, LWW maps,<br/>transactions, events, encodeState"]
+    protocol["@converge/protocol<br/>wire codec + SPEC.md<br/><i>phase 2</i>"]
+    web --> canvas
+    canvas --> core
+    canvas --> protocol
+  end
+
+  subgraph Server["Relay (phase 2)"]
+    relay["apps/sync-server<br/>Rust: block log, seq cursor,<br/>fan-out, awareness"]
+    pg[("Postgres 18")]
+    relay --> pg
+  end
+
+  protocol <-->|"WebSocket converge.v1<br/>delta blocks + catch-up"| relay
+
+  subgraph Test["Test harness (dev only)"]
+    testkit["@converge/testkit<br/>scenario generator, network + relay model,<br/>naive FugueMax oracle, corpus"]
+  end
+  testkit -.->|drives N replicas| core
+```
+
+Key decisions, each recorded as an ADR:
+
+| ADR | Decision |
+|---|---|
+| [0001](docs/adr/0001-crdt-algorithm.md) | FugueMax (tree form) for sequences; per-key LWW by `(lamport, clientId)`; implicit named roots; canonical state |
+| [0002](docs/adr/0002-sync-protocol.md) | Delta blocks with strict contiguity; server seq cursor for catch-up; a relay that is not CRDT-aware |
+| [0003](docs/adr/0003-server-and-persistence.md) | Rust server, actor + writer pipeline, Postgres 18 block log, compaction design |
+| [0004](docs/adr/0004-repo-structure-and-tooling.md) | pnpm + Turborepo monorepo, `tsc -b`, Biome 2, Vitest + fast-check, CI layout and budget |
+| [0005](docs/adr/0005-core-api.md) | `Doc` API: transactions, coalescing, events, injected `rng`/`now`/`clientId`, determinism rules |
+| [0006](docs/adr/0006-testing-strategy.md) | Scenario JSON reproducers, network model, invariants, oracles, coverage labels, mutants, corpus |
+
+Every ADR went through three independent reviews; the 80 findings and how each was resolved are in
+[`docs/adr/reviews/resolution.md`](docs/adr/reviews/resolution.md).
+
+## Status and roadmap
+
+| Phase | Scope | Gate (must pass to close the phase) | Status |
+|---|---|---|---|
+| **0. Foundation** | Monorepo, toolchain, CI, core API surface as typed stubs, testkit skeleton, web stub | Install, lint, boundary + determinism checks, typecheck, build and tests green in CI | **Done** |
+| **1. CRDT core** | FugueMax tree, LWW maps, transactions and events, `encodeState`, testkit runner, network + relay model, naive FugueMax oracle | **10,000** fixed-seed scenarios converge (byte-identical state); every coverage label >= 5%; the 1k gate fails for **every** mutant | Planned |
+| **2. Sync** | Wire codec + SPEC.md + conformance vectors, Rust relay server, Postgres 18 | TS and Rust vector manifests match; N clients converge against the real server through disconnects and server kills; every acked batch survives a kill | Planned |
+| **3. Canvas** | `@converge/canvas`, renderer, presence, groups, Playwright multi-context E2E | N browser contexts reach the same state hash; acyclic render tree; a 2 s drag of 50 shapes stays within its op budget | Planned |
+| **4. Persistence and undo** | IndexedDB, Web Locks clientId reuse, local undo manager, compactor | To be fixed by an ADR before the phase starts | Planned |
+| **5. Performance** | Run-length FugueMax form, benchmarks | Run-length form differentially equal to the phase-1 tree; published benchmarks against Yjs baselines | Planned |
+
+What exists in code today:
+
+- `@converge/core`: all public types from ADR 0005; `Doc` construction with injected `rng`, `now`
+  and `clientId`; clientId generation; value canonicalisation (NaN/Infinity rejected, `-0` → `+0`,
+  lone surrogates rejected); UTF-8 key order; Lamport and LWW comparison. Property-tested.
+- `@converge/testkit`: scenario format v1, a fast-check scenario generator with the small-scope
+  replica bias and size mix, a never-throwing scenario validator, a seeded RNG, coverage label
+  names, runner and network-model contracts, corpus replay, and a sharded gate placeholder.
+- `apps/web`: a Vite + React page with a placeholder canvas that creates a `Doc` outside React.
+- CI: lint, boundary and determinism checks, typecheck, tests, build, corpus replay, a 4-shard
+  convergence job, and one aggregate required check.
+
+## Getting started
+
+Requirements: Node 26 (see `.nvmrc`; Node 22.12+ also works for local development) and pnpm 10.28.
+
+```sh
+pnpm install
+pnpm lint        # Biome + package boundary check + core determinism check
+pnpm typecheck   # tsc -b over all project references
+pnpm test        # Vitest + fast-check
+pnpm build       # libraries (tsc -b) and the web app (Vite)
+pnpm dev         # web demo at http://localhost:5173
+
+CONVERGE_SHARD=1/4 pnpm gate   # one shard of the convergence gate
+pnpm test:corpus               # replay the regression corpus
+```
+
+## Repository layout
+
+```
+packages/core      @converge/core     CRDT and public API, zero runtime dependencies
+packages/testkit   @converge/testkit  generator, models, oracles, regression corpus (dev only)
+apps/web           Vite + React demo
+docs/adr           architecture decision records and their reviews
+scripts            boundary and determinism checks used by CI
+```
+
+## Contributing
+
+Read [`AGENTS.md`](AGENTS.md): one owner per package, an ADR before any public contract change,
+a failing test (or corpus scenario) before every bug fix, and determinism rules for the core.
+Commits follow Conventional Commits.
+
+## License
+
+[MIT](LICENSE) © 2026 Jonathan Arturo López de la Garza
