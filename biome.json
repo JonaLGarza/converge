@@ -1,0 +1,77 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!**/dist", "!**/.tsbuild", "!**/.turbo", "!pnpm-lock.yaml", "!**/*.md"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 110
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
+  },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "nursery": {
+        "noFloatingPromises": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error",
+        "useImportType": "error",
+        "useExportType": "error"
+      },
+      "suspicious": {
+        "noConsole": "off"
+      },
+      "complexity": {
+        "useLiteralKeys": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/core/src/**", "!packages/core/src/defaults.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "crypto": "core must use the injected rng (ADR 0005 §8)",
+                  "performance": "core must use the injected clock (ADR 0005 §8)",
+                  "Date": "core must use the injected clock (ADR 0005 §8)",
+                  "WeakRef": "nondeterministic (ADR 0005 §8)",
+                  "FinalizationRegistry": "nondeterministic (ADR 0005 §8)",
+                  "setTimeout": "no timers in core (ADR 0005 §8)",
+                  "setInterval": "no timers in core (ADR 0005 §8)"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

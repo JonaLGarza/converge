@@ -1,0 +1,33 @@
+{
+  "name": "converge",
+  "private": true,
+  "type": "module",
+  "description": "Local-first CRDT sync engine and collaborative canvas",
+  "license": "MIT",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "lint": "biome check . && pnpm check:boundaries && pnpm check:determinism",
+    "lint:ci": "biome ci . && pnpm check:boundaries && pnpm check:determinism",
+    "format": "biome check --write .",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:determinism": "node scripts/check-determinism.mjs",
+    "typecheck": "turbo run typecheck",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "test:corpus": "pnpm --filter @converge/testkit test:corpus",
+    "gate": "turbo run gate",
+    "dev": "pnpm --filter @converge/web dev"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "fast-check": "4.11.0",
+    "turbo": "2.11.14",
+    "typescript": "6.0.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

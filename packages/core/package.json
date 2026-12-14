@@ -1,0 +1,31 @@
+{
+  "name": "@converge/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Converge CRDT core: FugueMax lists, LWW maps, transactions and canonical state (ADR 0001, 0005)",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@converge/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "fast-check": "4.11.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/core" },
+    { "path": "./packages/core/tsconfig.test.json" },
+    { "path": "./packages/testkit" },
+    { "path": "./packages/testkit/tsconfig.test.json" },
+    { "path": "./apps/web" }
+  ]
+}

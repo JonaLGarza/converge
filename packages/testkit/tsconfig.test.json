@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": ".tsbuild/test",
+    "tsBuildInfoFile": ".tsbuild/test/.tsbuildinfo",
+    "emitDeclarationOnly": true,
+    "rewriteRelativeImportExtensions": false,
+    "types": ["node"]
+  },
+  "include": ["test", "gate", "vitest.config.ts", "vitest.gate.config.ts", "gate/*.json"],
+  "references": [{ "path": "./tsconfig.json" }, { "path": "../core" }]
+}

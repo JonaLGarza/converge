@@ -1,0 +1,36 @@
+{
+  "name": "@converge/testkit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Scenario generator, network/relay models, oracles and regression corpus for Converge (ADR 0006)",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@converge/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b tsconfig.test.json",
+    "test": "vitest run",
+    "test:corpus": "vitest run test/corpus.test.ts",
+    "gate": "vitest run --config vitest.gate.config.ts"
+  },
+  "dependencies": {
+    "@converge/core": "workspace:*",
+    "fast-check": "4.11.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

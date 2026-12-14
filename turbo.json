@@ -1,0 +1,28 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "../../tsconfig.base.json"],
+      "outputs": ["dist/**", "*.tsbuildinfo"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "../../tsconfig.base.json"],
+      "outputs": [".tsbuild/**"]
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "$TURBO_ROOT$/packages/core/src/**"],
+      "outputs": []
+    },
+    "gate": {
+      "env": ["CONVERGE_SHARD"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/core/src/**"],
+      "outputs": []
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}
