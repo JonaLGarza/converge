@@ -1,0 +1,105 @@
+# CI for phases 0-1 (TypeScript only), per ADR 0004 §6. PR wall-clock budget: <= 8 minutes.
+# Phase 2 adds the rust, vectors-manifest and e2e jobs, plus paths-filter and a nightly workflow.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  FORCE_COLOR: "1"
+
+jobs:
+  ts:
+    name: lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # Version comes from "packageManager" in package.json (no Corepack).
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Restore Turborepo cache
+        uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-ts-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-ts-${{ runner.os }}-
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Biome
+        run: pnpm exec biome ci .
+
+      - name: Boundary check (ADR 0004 §2)
+        run: pnpm check:boundaries
+
+      - name: Determinism check (ADR 0004 §4, ADR 0005 §8)
+        run: pnpm check:determinism
+
+      - name: Typecheck, test, build
+        run: pnpm exec turbo run typecheck test build --cache-dir=.turbo/cache
+
+      - name: Regression corpus (ADR 0006 §8)
+        run: pnpm test:corpus
+
+  convergence:
+    name: convergence gate (shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # Cache key covers the testkit and core sources plus the seed list (ADR 0004 §6).
+      - name: Restore Turborepo cache
+        uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-gate-${{ matrix.shard }}-${{ hashFiles('packages/testkit/**', 'packages/core/src/**', 'pnpm-lock.yaml') }}
+
+      - run: pnpm install --frozen-lockfile
+
+      # Phase 0: placeholder that exercises seeds, sharding and the generator.
+      # Phase 1: 10k fixed-seed scenarios through the runner and invariants (ADR 0006 §9).
+      - name: Convergence gate
+        run: pnpm exec turbo run gate --cache-dir=.turbo/cache
+        env:
+          CONVERGE_SHARD: ${{ matrix.shard }}/4
+
+  # Single required check for branch protection.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [ts, convergence]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: All required jobs passed
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        run: exit 1
+      - run: echo "all required jobs passed"
