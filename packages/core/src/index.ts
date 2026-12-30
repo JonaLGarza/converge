@@ -37,6 +37,7 @@ export type {
   MapHandle,
   OpId,
   Origin,
+  PendingLimits,
   Primitive,
   Rng,
   StateVector,
