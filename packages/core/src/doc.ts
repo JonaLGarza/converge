@@ -49,7 +49,7 @@ const LOAD_ID_ATTEMPTS = 16;
 export class Doc {
   /** This replica's clientId, generated in memory at load from the injected RNG (ADR 0001 §4). */
   readonly clientId: ClientId;
-  /** Injected RNG, used for the clientId and fractional-key suffixes. */
+  /** Injected RNG, used for the clientId and passed to `between()` for z-key suffixes. */
   readonly rng: Rng;
   /** Injected millisecond clock, used only for the Lamport lower bound. */
   readonly now: Clock;

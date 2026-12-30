@@ -52,3 +52,4 @@ export {
   normalizePrimitive,
   normalizeValue,
 } from "./values.ts";
+export { between, compareZ, type ZShape } from "./zorder.ts";
