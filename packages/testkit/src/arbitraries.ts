@@ -2,14 +2,22 @@ import fc from "fast-check";
 import type { OpSpec, ScalarValue, Scenario, Step } from "./scenario.ts";
 
 /**
- * Scenario generator, phase-0 skeleton (ADR 0006 §3).
- *
- * Implemented now: the shape of scenarios, the small-scope replica count and the 90/9/1 size mix.
- * Planned for phase 1: hot-spot gap bias (~30% of inserts), ops against dying containers, and
- * coverage-label driven tuning.
+ * Scenario generator (ADR 0006 §3): few replicas, few keys, a hot spot for about 30% of the
+ * inserts, and ops against maps that are dead or about to die. The gate measures the result with the
+ * coverage labels of ADR 0006 §6. Any change here must bump `GENERATOR_VERSION`.
  */
 
-const frac = fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true });
+/**
+ * Uniform in `[0, 1)`. Not `fc.double`, which is uniform over the *representable* doubles: nearly all
+ * of those are close to 0, so every reference would resolve to the first container or position.
+ */
+const frac = fc.nat(999).map((n) => n / 1000);
+
+/** About 30% of the inserts go to one gap, so that concurrent runs meet. */
+const insertAt = fc.oneof({ weight: 3, arbitrary: fc.constant(0.5) }, { weight: 7, arbitrary: frac });
+
+/** 0-2 are the fixed keys; higher ones reach the nested maps, so that deletes and writes kill them. */
+const key = fc.nat(5);
 
 const scalar: fc.Arbitrary<ScalarValue> = fc.oneof(
   fc.constant(null),
@@ -24,21 +32,21 @@ export const opSpecArb: fc.Arbitrary<OpSpec> = fc.oneof(
     arbitrary: fc.record({
       kind: fc.constant("set" as const),
       container: frac,
-      key: fc.nat(2),
+      key,
       value: scalar,
     }),
   },
   {
-    weight: 1,
-    arbitrary: fc.record({ kind: fc.constant("delete" as const), container: frac, key: fc.nat(2) }),
+    weight: 3,
+    arbitrary: fc.record({ kind: fc.constant("delete" as const), container: frac, key }),
   },
-  { weight: 1, arbitrary: fc.record({ kind: fc.constant("createMap" as const), container: frac }) },
+  { weight: 2, arbitrary: fc.record({ kind: fc.constant("createMap" as const), container: frac }) },
   {
     weight: 3,
     arbitrary: fc.record({
       kind: fc.constant("insert" as const),
       container: frac,
-      at: frac,
+      at: insertAt,
       values: fc.array(scalar, { minLength: 1, maxLength: 3 }),
     }),
   },
@@ -53,7 +61,33 @@ export const opSpecArb: fc.Arbitrary<OpSpec> = fc.oneof(
   },
 );
 
-function stepArb(replicas: number): fc.Arbitrary<Step> {
+/**
+ * Ops of the list-focused scenarios: single elements in one list. FugueMax differs from
+ * Fugue only when several replicas with different partial views insert after the same element, which
+ * the general mix almost never produces.
+ */
+const listOpArb: fc.Arbitrary<OpSpec> = fc.oneof(
+  {
+    weight: 8,
+    arbitrary: fc.record({
+      kind: fc.constant("insert" as const),
+      container: fc.constant(0),
+      at: frac,
+      values: fc.array(scalar, { minLength: 1, maxLength: 1 }),
+    }),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.record({
+      kind: fc.constant("listDelete" as const),
+      container: fc.constant(0),
+      at: frac,
+      count: fc.constant(1),
+    }),
+  },
+);
+
+function stepArb(replicas: number, listFocused: boolean): fc.Arbitrary<Step> {
   const r = fc.nat(replicas - 1);
   return fc.oneof(
     {
@@ -61,7 +95,9 @@ function stepArb(replicas: number): fc.Arbitrary<Step> {
       arbitrary: fc.record({
         t: fc.constant("local" as const),
         r,
-        txn: fc.array(opSpecArb, { minLength: 1, maxLength: 3 }),
+        txn: listFocused
+          ? fc.array(listOpArb, { minLength: 1, maxLength: 1 })
+          : fc.array(opSpecArb, { minLength: 1, maxLength: 3 }),
       }),
     },
     {
@@ -107,14 +143,16 @@ export interface ScenarioArbOptions {
 }
 
 export function scenarioArb(options: ScenarioArbOptions = {}): fc.Arbitrary<Scenario> {
-  const replicasArb = fc.oneof(
-    { weight: 6, arbitrary: fc.constant(2) },
-    { weight: 3, arbitrary: fc.constant(3) },
-    { weight: 1, arbitrary: fc.constant(4) },
+  const shapeArb = fc.oneof(
+    { weight: 45, arbitrary: fc.constant({ replicas: 2, listFocused: false }) },
+    { weight: 20, arbitrary: fc.constant({ replicas: 3, listFocused: false }) },
+    { weight: 5, arbitrary: fc.constant({ replicas: 4, listFocused: false }) },
+    { weight: 15, arbitrary: fc.constant({ replicas: 3, listFocused: true }) },
+    { weight: 15, arbitrary: fc.constant({ replicas: 4, listFocused: true }) },
   );
   return fc
-    .tuple(replicasArb, options.maxSteps === undefined ? maxStepsArb : fc.constant(options.maxSteps))
-    .chain(([replicas, maxSteps]) =>
+    .tuple(shapeArb, options.maxSteps === undefined ? maxStepsArb : fc.constant(options.maxSteps))
+    .chain(([{ replicas, listFocused }, maxSteps]) =>
       fc.record({
         v: fc.constant(1 as const),
         replicas: fc.constant(replicas),
@@ -122,7 +160,12 @@ export function scenarioArb(options: ScenarioArbOptions = {}): fc.Arbitrary<Scen
           minLength: replicas,
           maxLength: replicas,
         }),
-        steps: fc.array(stepArb(replicas), { maxLength: maxSteps }),
+        // "max": by default fast-check draws about 10 elements at most, whatever maxLength says.
+        steps: fc.array(stepArb(replicas, listFocused), {
+          minLength: listFocused ? Math.min(20, maxSteps) : 0,
+          maxLength: maxSteps,
+          size: "max",
+        }),
       }),
     );
 }

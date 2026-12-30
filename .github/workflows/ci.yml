@@ -84,18 +84,32 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Phase 0: placeholder that exercises seeds, sharding and the generator.
-      # Phase 1: 10k fixed-seed scenarios through the runner and invariants (ADR 0006 §9).
+      # 10k fixed-seed scenarios through the runner, invariants and oracles (ADR 0006 §9).
       - name: Convergence gate
         run: pnpm exec turbo run gate --cache-dir=.turbo/cache
         env:
           CONVERGE_SHARD: ${{ matrix.shard }}/4
 
+  mutants:
+    name: gate catches every mutant
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Mutant check (ADR 0006 §7)
+        run: pnpm gate:mutants
+
   # Single required check for branch protection.
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [ts, convergence]
+    needs: [ts, convergence, mutants]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

@@ -2,13 +2,13 @@ import type { CoverageLabel } from "./labels.ts";
 import type { Scenario } from "./scenario.ts";
 
 /**
- * Contracts for the phase-1 runner (ADR 0006 §2, §4, §5). Phase 0 defines the shapes only.
+ * Contracts of the runner (`runner.ts`) and the network model (`network.ts`) (ADR 0006 §2, §4, §5).
  */
 
 /** Outcome of running one scenario through replicas, the network model and quiescence. */
 export interface ScenarioOutcome {
   readonly converged: boolean;
-  /** Invariant ids from ADR 0006 §4 that failed, e.g. "4.1-state-vectors-equal". */
+  /** The invariant that failed, led by its number in ADR 0006 §4, and the step it failed at. */
   readonly failures: readonly string[];
   readonly labels: ReadonlySet<CoverageLabel>;
 }

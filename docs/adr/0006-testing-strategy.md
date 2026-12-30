@@ -136,6 +136,20 @@ detect bugs, and how failures become permanent regression tests.
     - Phase 3: Playwright with N contexts, asserting state hash, not pixels; `setOffline`; WebSocket
       routing chaos; duplicate tab; the 50-shape drag op budget.
 
+## Implementation notes (proposed, 2026-12-30)
+
+- **Generator.** fast-check draws about 10 array elements at most unless told otherwise, and
+  `fc.double` is dense near 0. With those defaults the average scenario had 5 steps, and 92% of the
+  references pointed at the first container or position. The generator sets `size: "max"` and draws
+  uniform fractions. 30% of the scenarios focus on one list, with 3 or 4 replicas.
+- **Unique list elements.** The runner tags every inserted value. Repeated values hide a wrong order.
+- **Mutants** are injected while the gate is compiled, so the core has no mutant code. The gate checks
+  that the core it runs is the one requested, and Vitest's on-disk module cache is off for it.
+- **Invariant 10** (intent grouping) is covered by the exact LWW check: every visible value is the
+  winning write. Invariants 11 and 12 are property tests in `packages/core/test`.
+- **`equalZKeys` and invariant 13** wait for `between()` (ADR 0001 §10). The label is reported as
+  pending and is not enforced.
+
 ## Consequences
 
 - Positive: a failing gate always produces a small, replayable, committed artifact.

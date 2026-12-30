@@ -16,7 +16,7 @@
       "outputs": []
     },
     "gate": {
-      "env": ["CONVERGE_SHARD"],
+      "env": ["CONVERGE_SHARD", "CONVERGE_SCENARIOS", "CONVERGE_MUTANT"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/core/src/**"],
       "outputs": []
     },

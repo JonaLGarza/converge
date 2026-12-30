@@ -3,11 +3,11 @@
 **A local-first CRDT sync engine and a real-time collaborative canvas, built in the open, with a
 correctness gate you can re-run yourself.**
 
-> **Status: phase 1 (CRDT core) in progress.** `@converge/core` is implemented and property-tested:
-> FugueMax lists, last-writer-wins maps, transactions, change events and canonical state. **The
-> 10,000-scenario convergence gate has not run yet**: its runner, oracles and mutants in
-> `@converge/testkit` are the next step. See the [roadmap](#status-and-roadmap) for exactly what
-> exists today.
+> **Status: phase 1 (CRDT core) almost complete.** The core is implemented, and CI runs the
+> convergence gate on every pull request: 10,000 generated multi-replica scenarios must converge, and
+> the gate must catch 10 bugs injected into the core. **One phase-1 item is missing**: the z-order key
+> helper `between()` and its `equalZKeys` coverage label. See the [roadmap](#status-and-roadmap) for
+> exactly what exists today.
 
 ## Vision
 
@@ -95,7 +95,7 @@ gaps those reviews found; the 80 findings and how each was resolved are in
 | Phase | Scope | Gate (must pass to close the phase) | Status |
 |---|---|---|---|
 | **0. Foundation** | Monorepo, toolchain, CI, core API surface as typed stubs, testkit skeleton, web stub | Install, lint, boundary + determinism checks, typecheck, build and tests green in CI | **Done** |
-| **1. CRDT core** | FugueMax tree, LWW maps, transactions and events, `encodeState`, testkit runner, network + relay model, naive FugueMax oracle | **10,000** fixed-seed scenarios converge (byte-identical state); every coverage label >= 5%; the 1k gate fails for **every** mutant | **In progress**: core done, gate pending |
+| **1. CRDT core** | FugueMax tree, LWW maps, transactions and events, `encodeState`, testkit runner, network + relay model, naive FugueMax oracle | **10,000** fixed-seed scenarios converge (byte-identical state); every coverage label >= 5%; the 1k gate fails for **every** mutant | **In progress**: gate green; `between()` and its label pending |
 | **2. Sync** | Wire codec + SPEC.md + conformance vectors, Rust relay server, Postgres 18 | TS and Rust vector manifests match; N clients converge against the real server through disconnects and server kills; every acked batch survives a kill | Planned |
 | **3. Canvas** | `@converge/canvas`, renderer, presence, groups, Playwright multi-context E2E | N browser contexts reach the same state hash; acyclic render tree; a 2 s drag of 50 shapes stays within its op budget | Planned |
 | **4. Persistence and undo** | IndexedDB, Web Locks clientId reuse, local undo manager, compactor | To be fixed by an ADR before the phase starts | Planned |
@@ -107,12 +107,13 @@ What exists in code today:
   nested maps and references, atomic transactions with coalescing and rollback, buffering of
   out-of-order updates, `change` and `update` events, and a canonical binary state. Property tests cover
   convergence under reordering, duplicates and reloads, and compare list order with a naive FugueMax.
-- `@converge/testkit`: scenario format v1, a fast-check scenario generator with the small-scope
-  replica bias and size mix, a never-throwing scenario validator, a seeded RNG, coverage label
-  names, runner and network-model contracts, corpus replay, and a sharded gate placeholder.
+- `@converge/testkit`: a scenario generator; a runner with a lossy, reordering network, partitions,
+  reloads and a model of the relay; and a reference model that decodes updates on its own and checks
+  the result against a naive FugueMax and a brute-force LWW. Yjs is a second, partial oracle. Failures
+  shrink to a JSON file that `pnpm testkit replay` runs again.
 - `apps/web`: a Vite + React page with a placeholder canvas that creates a `Doc` outside React.
-- CI: lint, boundary and determinism checks, typecheck, tests, build, corpus replay, a 4-shard
-  convergence job, and one aggregate required check.
+- CI: lint, boundary and determinism checks, typecheck, tests, build, corpus replay, the 10,000-scenario
+  gate in 4 shards, the mutant check, and one aggregate required check.
 
 ## Getting started
 
