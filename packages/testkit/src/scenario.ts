@@ -16,7 +16,12 @@ export type OpSpec =
   | { kind: "delete"; container: Frac; key: number }
   | { kind: "createMap"; container: Frac }
   | { kind: "insert"; container: Frac; at: Frac; values: ScalarValue[] }
-  | { kind: "listDelete"; container: Frac; at: Frac; count: number };
+  | { kind: "listDelete"; container: Frac; at: Frac; count: number }
+  /**
+   * Moves the shape `container` in z-order, to the gap `at` between the others (ADR 0008). "tie" is
+   * the lowest gap between two shapes with equal keys, or the front if there is none.
+   */
+  | { kind: "reorder"; container: Frac; at: Frac | "tie" };
 
 export type Step =
   | { t: "local"; r: number; txn: OpSpec[] }
@@ -36,4 +41,4 @@ export interface Scenario {
 }
 
 /** Bumped whenever the generator changes; re-baselines the PR seed list (ADR 0006 §8). */
-export const GENERATOR_VERSION = 2;
+export const GENERATOR_VERSION = 3;

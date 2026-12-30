@@ -147,8 +147,14 @@ detect bugs, and how failures become permanent regression tests.
   that the core it runs is the one requested, and Vitest's on-disk module cache is off for it.
 - **Invariant 10** (intent grouping) is covered by the exact LWW check: every visible value is the
   winning write. Invariants 11 and 12 are property tests in `packages/core/test`.
-- **`equalZKeys` and invariant 13** wait for `between()` (ADR 0001 §10). The label is reported as
-  pending and is not enforced.
+- **Scenario format.** One op was added: `{ kind: "reorder", container, at }` moves a shape in z-order,
+  where `at` is a fraction or `"tie"`, the gap between two shapes with equal keys. Older v1 files stay
+  valid, so the version is still 1.
+- **`equalZKeys`** counts the scenarios in which a shape is dropped between two others with equal keys.
+  To force such keys, the runner draws the random suffix of a z-key from two values only. New shapes go
+  to the front, as on a canvas, and 20% of the scenarios focus on shapes.
+- **Invariant 13.** After each move, the runner checks that the shape is where it was dropped and that no
+  other shape moved. Key lengths are reported by the tests of `between()` in `packages/core/test`.
 
 ## Consequences
 

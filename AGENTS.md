@@ -17,7 +17,7 @@ and an ADR disagree, the ADR wins and this file gets fixed.
 | One package only | `pnpm --filter @converge/core test` |
 | Regression corpus replay | `pnpm test:corpus` |
 | Convergence gate (one shard) | `CONVERGE_SHARD=1/4 pnpm gate` |
-| Mutant check (the gate must catch 10 injected bugs) | `pnpm gate:mutants` |
+| Mutant check (the gate must catch 11 injected bugs) | `pnpm gate:mutants` |
 | Replay one scenario | `pnpm testkit replay <file.json>` |
 | Soak test with random seeds | `pnpm testkit soak [count] [seed]` |
 | Web demo | `pnpm dev` |

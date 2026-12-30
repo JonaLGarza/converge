@@ -1,6 +1,14 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { createNetwork, RelayModel, runScenario, type Scenario, scenarioArb } from "../src/index.ts";
+import {
+  createNetwork,
+  type OpSpec,
+  RelayModel,
+  runScenario,
+  type Scenario,
+  type Step,
+  scenarioArb,
+} from "../src/index.ts";
 
 const block = (client: number, start: number, len: number) => ({
   client,
@@ -71,5 +79,24 @@ describe("scenario runner", () => {
       expect(labels).toContain(label);
     }
     expect(labels).not.toContain("concurrentSameGap");
+  });
+
+  it("puts a shape between two that got equal keys from concurrent creation", () => {
+    const local = (r: number, ...txn: OpSpec[]): Step => ({ t: "local", r, txn });
+    const create: OpSpec = { kind: "createMap", container: 0 };
+    const tie: OpSpec = { kind: "reorder", container: 0.999, at: "tie" };
+    const labels = (steps: Step[]) => {
+      const outcome = runScenario({ v: 1, replicas: 2, clientIdOrder: [0, 1], steps });
+      expect(outcome.failures).toEqual([]);
+      return outcome.labels;
+    };
+    const sync: Step = { t: "sync", a: 0, b: 1 };
+    expect(labels([local(0, create), local(1, create), sync, local(0, create), local(0, tie)])).toContain(
+      "equalZKeys",
+    );
+    // Without concurrency the keys differ.
+    expect(labels([local(0, create), sync, local(1, create), local(1, create), local(1, tie)])).not.toContain(
+      "equalZKeys",
+    );
   });
 });

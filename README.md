@@ -3,11 +3,10 @@
 **A local-first CRDT sync engine and a real-time collaborative canvas, built in the open, with a
 correctness gate you can re-run yourself.**
 
-> **Status: phase 1 (CRDT core) almost complete.** The core is implemented, and CI runs the
-> convergence gate on every pull request: 10,000 generated multi-replica scenarios must converge, and
-> the gate must catch 10 bugs injected into the core. **One phase-1 item is missing**: the z-order key
-> helper `between()` and its `equalZKeys` coverage label. See the [roadmap](#status-and-roadmap) for
-> exactly what exists today.
+> **Status: phase 1 (CRDT core) complete.** The core is implemented, and CI runs the convergence gate
+> on every pull request: 10,000 generated multi-replica scenarios must converge, every coverage label
+> must reach 5%, and the gate must catch 11 bugs injected into the core. There is no server and no
+> canvas yet. See the [roadmap](#status-and-roadmap) for exactly what exists today.
 
 ## Vision
 
@@ -96,7 +95,7 @@ gaps those reviews found; the 80 findings and how each was resolved are in
 | Phase | Scope | Gate (must pass to close the phase) | Status |
 |---|---|---|---|
 | **0. Foundation** | Monorepo, toolchain, CI, core API surface as typed stubs, testkit skeleton, web stub | Install, lint, boundary + determinism checks, typecheck, build and tests green in CI | **Done** |
-| **1. CRDT core** | FugueMax tree, LWW maps, transactions and events, `encodeState`, testkit runner, network + relay model, naive FugueMax oracle | **10,000** fixed-seed scenarios converge (byte-identical state); every coverage label >= 5%; the 1k gate fails for **every** mutant | **In progress**: gate green; `between()` and its label pending |
+| **1. CRDT core** | FugueMax tree, LWW maps, transactions and events, `encodeState`, testkit runner, network + relay model, naive FugueMax oracle | **10,000** fixed-seed scenarios converge (byte-identical state); every coverage label >= 5%; the 1k gate fails for **every** mutant | **Done** |
 | **2. Sync** | Wire codec + SPEC.md + conformance vectors, Rust relay server, Postgres 18 | TS and Rust vector manifests match; N clients converge against the real server through disconnects and server kills; every acked batch survives a kill | Planned |
 | **3. Canvas** | `@converge/canvas`, renderer, presence, groups, Playwright multi-context E2E | N browser contexts reach the same state hash; acyclic render tree; a 2 s drag of 50 shapes stays within its op budget | Planned |
 | **4. Persistence and undo** | IndexedDB, Web Locks clientId reuse, local undo manager, compactor | To be fixed by an ADR before the phase starts | Planned |
@@ -104,8 +103,8 @@ gaps those reviews found; the 80 findings and how each was resolved are in
 
 What exists in code today:
 
-- `@converge/core`: the full API of ADR 0005 and ADR 0007, and the z-order keys of ADR 0008. FugueMax lists in tree form, LWW maps with
-  nested maps and references, atomic transactions with coalescing and rollback, buffering of
+- `@converge/core`: the full API of ADR 0005 and ADR 0007, and the z-order keys of ADR 0008.
+  FugueMax lists in tree form, LWW maps with nested maps and references, atomic transactions with coalescing and rollback, buffering of
   out-of-order updates, `change` and `update` events, and a canonical binary state. Property tests cover
   convergence under reordering, duplicates and reloads, and compare list order with a naive FugueMax.
 - `@converge/testkit`: a scenario generator; a runner with a lossy, reordering network, partitions,

@@ -5,7 +5,6 @@ import {
   type CoverageLabel,
   DEFAULT_LABEL_MINIMUM,
   GENERATOR_VERSION,
-  PENDING_LABELS,
   runScenario,
   scenarioArb,
 } from "../src/index.ts";
@@ -79,10 +78,9 @@ describe(`convergence gate shard ${shard}/${total}`, () => {
   it("every coverage label reaches its minimum", () => {
     const shares = COVERAGE_LABELS.map((label) => ({ label, share: (hits.get(label) ?? 0) / ran }));
     for (const { label, share } of shares) {
-      const note = PENDING_LABELS.has(label) ? " (pending, not enforced)" : "";
-      console.log(`${label}: ${(share * 100).toFixed(1)}%${note}`);
+      console.log(`${label}: ${(share * 100).toFixed(1)}%`);
     }
-    const low = shares.filter((s) => !PENDING_LABELS.has(s.label) && s.share < DEFAULT_LABEL_MINIMUM);
+    const low = shares.filter((s) => s.share < DEFAULT_LABEL_MINIMUM);
     expect(low).toEqual([]);
   });
 });

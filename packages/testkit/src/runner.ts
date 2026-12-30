@@ -1,10 +1,14 @@
 import {
   type ApplyResult,
   asClientId,
+  between,
   type ContainerId,
+  compareZ,
   Doc,
   type MapHandle,
   type Primitive,
+  type Rng,
+  type ZShape,
 } from "@converge/core";
 import type { ScenarioOutcome } from "./harness.ts";
 import type { CoverageLabel } from "./labels.ts";
@@ -21,6 +25,7 @@ import { type RawBlock, readBlocks, sliceBlock, writeBlocks } from "./wire.ts";
  * - Even replicas have a clock that advances 3 ms per step. Odd ones have a clock stuck at 0.
  * - Every local transaction is sent to all other replicas. Every third message also repeats the
  *   previous transaction of its sender, re-encoded, so receivers see overlaps.
+ * - The maps in the root map are the shapes. Their z-keys get their random suffix from two values only.
  * - Every list element gets a unique value; otherwise two swapped elements could look the same.
  * - Of a replica's relay uploads, the 2nd, 5th, ... is lost on the way and the 3rd, 6th, ... loses its
  *   ack. The replica finds out from the next NON_CONTIGUOUS error and re-encodes.
@@ -28,6 +33,7 @@ import { type RawBlock, readBlocks, sliceBlock, writeBlocks } from "./wire.ts";
 const ROOT_MAP = "shapes";
 const LISTS = ["points", "text"] as const;
 const KEYS = ["k0", "k1", "k2"] as const;
+const Z_KEY = "z";
 const SMALL = 40;
 const CLIENT_SPACING = 1_000_000;
 
@@ -58,6 +64,38 @@ const sameBytes = (a: Uint8Array, b: Uint8Array): boolean =>
 
 const json = (value: unknown): string => JSON.stringify(value);
 
+/** A random suffix is the same three characters throughout, one of two. */
+function coarse(rng: Rng): Rng {
+  let calls = 0;
+  let value = 0;
+  return () => {
+    if (calls++ % 3 === 0) value = rng() < 0.8 ? 0 : 0.5;
+    return value;
+  };
+}
+
+interface Shape extends ZShape {
+  readonly map: MapHandle;
+}
+
+/** Two shapes with the same key. Shapes without a key do not count. */
+const isTie = (a: Shape | null | undefined, b: Shape | null | undefined): boolean =>
+  a?.z !== undefined && a.z !== "" && a.z === b?.z;
+
+/** The shapes a replica shows, bottom to top. One whose key was deleted has "", the bottom. */
+function shapesOf(doc: Doc): Shape[] {
+  const root = doc.getMap(ROOT_MAP);
+  const shapes: Shape[] = [];
+  for (const key of root.keys()) {
+    const value = root.get(key);
+    if (typeof value !== "object" || value === null || !("ref" in value) || value.ref.root) continue;
+    const map = doc.getMap(value.ref);
+    const z = map.get(Z_KEY);
+    shapes.push({ id: value.ref.id, z: typeof z === "string" ? z : "", map });
+  }
+  return shapes.sort(compareZ);
+}
+
 export function runScenario(scenario: Scenario): ScenarioOutcome {
   const run = new Run(scenario);
   try {
@@ -83,6 +121,8 @@ class Run {
   private checkpoint: Uint8Array | null = null;
   private step = 0;
   private elements = 0;
+  /** One of two values, so that concurrent moves into one gap often get the same key. */
+  private readonly zRng: Rng = coarse(seededRng(0));
 
   constructor(scenario: Scenario) {
     this.scenario = scenario;
@@ -227,6 +267,15 @@ class Run {
       }
       return;
     }
+    if (op.kind === "reorder") {
+      const shapes = shapesOf(doc);
+      const from = Math.floor(op.container * shapes.length);
+      const others = shapes.filter((_, i) => i !== from);
+      const tie = others.findIndex((s, i) => i > 0 && isTie(others[i - 1], s));
+      const to = op.at !== "tie" ? Math.floor(op.at * shapes.length) : tie < 0 ? others.length : tie;
+      this.moveShape(doc, shapes, from, to, keys);
+      return;
+    }
     const map = this.pickMap(doc, op.container);
     const track = (key: string): void => {
       keys.set(`${json(map.id)} ${key}`, { map, key, value: json(map.get(key)) });
@@ -234,7 +283,12 @@ class Run {
     if (op.kind === "createMap") {
       const id = map.createMap();
       this.maps.push(id);
-      if (!id.root) track(`map:${id.id.client}:${id.id.counter}`);
+      if (id.root) return;
+      track(`map:${id.id.client}:${id.id.counter}`);
+      // As on a canvas, a new shape goes to the front.
+      const shapes = map.id.root ? shapesOf(doc) : [];
+      const created = shapes.findIndex((s) => json(s.id) === json(id.id));
+      if (created >= 0) this.moveShape(doc, shapes, created, shapes.length - 1, keys);
       return;
     }
     // Fixed keys first, then the nested maps, so that deletes and writes can kill those.
@@ -248,6 +302,26 @@ class Run {
       map.delete(key);
       keys.set(`${json(map.id)} ${key}`, { map, key, value: undefined });
     }
+  }
+
+  /** Moves one shape between two others and checks that it, and only it, went there (ADR 0006 §4.13). */
+  private moveShape(
+    doc: Doc,
+    order: Shape[],
+    from: number,
+    to: number,
+    keys: Map<string, { map: MapHandle; key: string; value: string | undefined }>,
+  ): void {
+    const [moved] = order.splice(from, 1);
+    if (moved === undefined) return;
+    const [prev, next] = [order[to - 1] ?? null, order[to] ?? null];
+    if (isTie(prev, next)) this.labels.add("equalZKeys");
+    const z = between(prev, next, this.zRng);
+    moved.map.set(Z_KEY, z);
+    keys.set(`${json(moved.map.id)} ${Z_KEY}`, { map: moved.map, key: Z_KEY, value: json(z) });
+    order.splice(to, 0, moved);
+    const ids = (shapes: readonly ZShape[]): string => json(shapes.map(({ id }) => id));
+    check(ids(shapesOf(doc)) === ids(order), "4.13 a reordered shape is not where it was dropped");
   }
 
   /** The root map or any map this replica knows, dead ones included. */

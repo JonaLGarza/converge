@@ -4,7 +4,7 @@
  */
 export { opSpecArb, type ScenarioArbOptions, scenarioArb } from "./arbitraries.ts";
 export type { NetworkModel, ScenarioOutcome, ScenarioRunner } from "./harness.ts";
-export { COVERAGE_LABELS, type CoverageLabel, DEFAULT_LABEL_MINIMUM, PENDING_LABELS } from "./labels.ts";
+export { COVERAGE_LABELS, type CoverageLabel, DEFAULT_LABEL_MINIMUM } from "./labels.ts";
 export { createNetwork, type IngestResult, RelayModel } from "./network.ts";
 export { type Expected, Model, naiveFugueMax, type PublishedOp } from "./oracle.ts";
 export { type ManualClock, manualClock, seededRng } from "./rng.ts";

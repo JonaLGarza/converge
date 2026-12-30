@@ -68,6 +68,12 @@ export const MUTANTS: readonly Mutant[] = [
     replace: "list.remove(node)",
   },
   {
+    id: "equal-z-keys-not-split",
+    file: "zorder.ts",
+    find: 'prev === null ? "" : place(prev)',
+    replace: 'prev === null ? "" : prev.z',
+  },
+  {
     id: "coalescing-skips-counters",
     file: "doc.ts",
     find: "{ client: this.clientId, start, lamport, ops }",

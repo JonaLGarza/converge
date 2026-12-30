@@ -19,6 +19,13 @@ const insertAt = fc.oneof({ weight: 3, arbitrary: fc.constant(0.5) }, { weight: 
 /** 0-2 are the fixed keys; higher ones reach the nested maps, so that deletes and writes kill them. */
 const key = fc.nat(5);
 
+/** Where a shape goes: any gap, the front, or between two shapes with equal keys. */
+const zAt = fc.oneof(
+  { weight: 4, arbitrary: frac },
+  { weight: 3, arbitrary: fc.constant(0.999) },
+  { weight: 3, arbitrary: fc.constant("tie" as const) },
+);
+
 const scalar: fc.Arbitrary<ScalarValue> = fc.oneof(
   fc.constant(null),
   fc.boolean(),
@@ -59,6 +66,10 @@ export const opSpecArb: fc.Arbitrary<OpSpec> = fc.oneof(
       count: fc.integer({ min: 1, max: 3 }),
     }),
   },
+  {
+    weight: 3,
+    arbitrary: fc.record({ kind: fc.constant("reorder" as const), container: frac, at: zAt }),
+  },
 );
 
 /**
@@ -87,17 +98,44 @@ const listOpArb: fc.Arbitrary<OpSpec> = fc.oneof(
   },
 );
 
-function stepArb(replicas: number, listFocused: boolean): fc.Arbitrary<Step> {
+/**
+ * Ops of the shape-focused scenarios. Shapes get equal keys when two replicas create them, or bring
+ * them to the front, at the same time.
+ */
+const shapeOpArb: fc.Arbitrary<OpSpec> = fc.oneof(
+  {
+    weight: 6,
+    arbitrary: fc.record({ kind: fc.constant("createMap" as const), container: fc.constant(0) }),
+  },
+  {
+    weight: 9,
+    arbitrary: fc.record({ kind: fc.constant("reorder" as const), container: frac, at: zAt }),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.record({ kind: fc.constant("delete" as const), container: fc.constant(0), key }),
+  },
+);
+
+type Focus = "mixed" | "list" | "shapes";
+/** A focused scenario needs some steps before its case can happen. */
+const MIN_STEPS: Record<Focus, number> = { mixed: 0, list: 20, shapes: 30 };
+
+function txnArb(focus: Focus): fc.Arbitrary<OpSpec[]> {
+  if (focus === "list") return fc.array(listOpArb, { minLength: 1, maxLength: 1 });
+  return fc.array(focus === "shapes" ? shapeOpArb : opSpecArb, { minLength: 1, maxLength: 3 });
+}
+
+function stepArb(replicas: number, focus: Focus): fc.Arbitrary<Step> {
   const r = fc.nat(replicas - 1);
   return fc.oneof(
     {
-      weight: 6,
+      // Equal keys need several shapes and concurrent moves, so many edits between two syncs.
+      weight: focus === "shapes" ? 15 : 6,
       arbitrary: fc.record({
         t: fc.constant("local" as const),
         r,
-        txn: listFocused
-          ? fc.array(listOpArb, { minLength: 1, maxLength: 1 })
-          : fc.array(opSpecArb, { minLength: 1, maxLength: 3 }),
+        txn: txnArb(focus),
       }),
     },
     {
@@ -114,7 +152,13 @@ function stepArb(replicas: number, listFocused: boolean): fc.Arbitrary<Step> {
       arbitrary: fc.record({ t: fc.constant("partition" as const), groups: partitionArb(replicas) }),
     },
     { weight: 1, arbitrary: fc.record({ t: fc.constant("heal" as const) }) },
-    { weight: 2, arbitrary: fc.record({ t: fc.constant("sync" as const), a: r, b: r }) },
+    {
+      weight: 2,
+      arbitrary: fc
+        .record({ a: r, offset: fc.integer({ min: 1, max: replicas - 1 }) })
+        // Never with itself, which would do nothing.
+        .map(({ a, offset }) => ({ t: "sync" as const, a, b: (a + offset) % replicas })),
+    },
     { weight: 1, arbitrary: fc.record({ t: fc.constant("relay" as const), r }) },
     { weight: 1, arbitrary: fc.record({ t: fc.constant("reload" as const), r }) },
   );
@@ -143,16 +187,22 @@ export interface ScenarioArbOptions {
 }
 
 export function scenarioArb(options: ScenarioArbOptions = {}): fc.Arbitrary<Scenario> {
-  const shapeArb = fc.oneof(
-    { weight: 45, arbitrary: fc.constant({ replicas: 2, listFocused: false }) },
-    { weight: 20, arbitrary: fc.constant({ replicas: 3, listFocused: false }) },
-    { weight: 5, arbitrary: fc.constant({ replicas: 4, listFocused: false }) },
-    { weight: 15, arbitrary: fc.constant({ replicas: 3, listFocused: true }) },
-    { weight: 15, arbitrary: fc.constant({ replicas: 4, listFocused: true }) },
+  const profile = (weight: number, replicas: number, focus: Focus) => ({
+    weight,
+    arbitrary: fc.constant({ replicas, focus }),
+  });
+  const profileArb = fc.oneof(
+    profile(30, 2, "mixed"),
+    profile(15, 3, "mixed"),
+    profile(5, 4, "mixed"),
+    profile(15, 3, "list"),
+    profile(15, 4, "list"),
+    profile(15, 2, "shapes"),
+    profile(5, 3, "shapes"),
   );
   return fc
-    .tuple(shapeArb, options.maxSteps === undefined ? maxStepsArb : fc.constant(options.maxSteps))
-    .chain(([{ replicas, listFocused }, maxSteps]) =>
+    .tuple(profileArb, options.maxSteps === undefined ? maxStepsArb : fc.constant(options.maxSteps))
+    .chain(([{ replicas, focus }, maxSteps]) =>
       fc.record({
         v: fc.constant(1 as const),
         replicas: fc.constant(replicas),
@@ -161,8 +211,8 @@ export function scenarioArb(options: ScenarioArbOptions = {}): fc.Arbitrary<Scen
           maxLength: replicas,
         }),
         // "max": by default fast-check draws about 10 elements at most, whatever maxLength says.
-        steps: fc.array(stepArb(replicas, listFocused), {
-          minLength: listFocused ? Math.min(20, maxSteps) : 0,
+        steps: fc.array(stepArb(replicas, focus), {
+          minLength: Math.min(MIN_STEPS[focus], maxSteps),
           maxLength: maxSteps,
           size: "max",
         }),

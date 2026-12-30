@@ -22,6 +22,8 @@ function validOp(op: unknown): op is OpSpec {
       return isFrac(op["at"]) && Array.isArray(op["values"]);
     case "listDelete":
       return isFrac(op["at"]) && isNat(op["count"]);
+    case "reorder":
+      return op["at"] === "tie" || isFrac(op["at"]);
     default:
       return false;
   }
