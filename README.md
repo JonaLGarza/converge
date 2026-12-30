@@ -85,6 +85,7 @@ Key decisions, each recorded as an ADR:
 | [0005](docs/adr/0005-core-api.md) | `Doc` API: transactions, coalescing, events, injected `rng`/`now`/`clientId`, determinism rules |
 | [0006](docs/adr/0006-testing-strategy.md) | Scenario JSON reproducers, network model, invariants, oracles, coverage labels, mutants, corpus |
 | [0007](docs/adr/0007-core-phase-1-details.md) (proposed) | What the core settles for phase 1: nested map handles, superseded ops, state layout, buffering, events |
+| [0008](docs/adr/0008-z-order-keys.md) (proposed) | Z-order keys: a render order that can split ties, and how `between()` picks a key |
 
 ADRs 0001-0004 went through three independent reviews, and ADRs 0005-0006 were written to close
 gaps those reviews found; the 80 findings and how each was resolved are in
@@ -103,7 +104,7 @@ gaps those reviews found; the 80 findings and how each was resolved are in
 
 What exists in code today:
 
-- `@converge/core`: the full API of ADR 0005 and ADR 0007. FugueMax lists in tree form, LWW maps with
+- `@converge/core`: the full API of ADR 0005 and ADR 0007, and the z-order keys of ADR 0008. FugueMax lists in tree form, LWW maps with
   nested maps and references, atomic transactions with coalescing and rollback, buffering of
   out-of-order updates, `change` and `update` events, and a canonical binary state. Property tests cover
   convergence under reordering, duplicates and reloads, and compare list order with a naive FugueMax.
