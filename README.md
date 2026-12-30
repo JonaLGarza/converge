@@ -3,11 +3,11 @@
 **A local-first CRDT sync engine and a real-time collaborative canvas, built in the open, with a
 correctness gate you can re-run yourself.**
 
-> **Status: phase 0 (foundation) complete.** The monorepo, toolchain, CI, the public API surface
-> of the core and the test harness skeleton are in place. **The CRDT itself is not implemented
-> yet**: `Doc` constructs and injects its dependencies, and every other method throws
-> `NotImplementedError` pointing at the ADR section that specifies it. See the
-> [roadmap](#status-and-roadmap) for exactly what exists today.
+> **Status: phase 1 (CRDT core) in progress.** `@converge/core` is implemented and property-tested:
+> FugueMax lists, last-writer-wins maps, transactions, change events and canonical state. **The
+> 10,000-scenario convergence gate has not run yet**: its runner, oracles and mutants in
+> `@converge/testkit` are the next step. See the [roadmap](#status-and-roadmap) for exactly what
+> exists today.
 
 ## Vision
 
@@ -84,6 +84,7 @@ Key decisions, each recorded as an ADR:
 | [0004](docs/adr/0004-repo-structure-and-tooling.md) | pnpm + Turborepo monorepo, `tsc -b`, Biome 2, Vitest + fast-check, CI layout and budget |
 | [0005](docs/adr/0005-core-api.md) | `Doc` API: transactions, coalescing, events, injected `rng`/`now`/`clientId`, determinism rules |
 | [0006](docs/adr/0006-testing-strategy.md) | Scenario JSON reproducers, network model, invariants, oracles, coverage labels, mutants, corpus |
+| [0007](docs/adr/0007-core-phase-1-details.md) (proposed) | What the core settles for phase 1: nested map handles, superseded ops, state layout, buffering, events |
 
 ADRs 0001-0004 went through three independent reviews, and ADRs 0005-0006 were written to close
 gaps those reviews found; the 80 findings and how each was resolved are in
@@ -94,7 +95,7 @@ gaps those reviews found; the 80 findings and how each was resolved are in
 | Phase | Scope | Gate (must pass to close the phase) | Status |
 |---|---|---|---|
 | **0. Foundation** | Monorepo, toolchain, CI, core API surface as typed stubs, testkit skeleton, web stub | Install, lint, boundary + determinism checks, typecheck, build and tests green in CI | **Done** |
-| **1. CRDT core** | FugueMax tree, LWW maps, transactions and events, `encodeState`, testkit runner, network + relay model, naive FugueMax oracle | **10,000** fixed-seed scenarios converge (byte-identical state); every coverage label >= 5%; the 1k gate fails for **every** mutant | Planned |
+| **1. CRDT core** | FugueMax tree, LWW maps, transactions and events, `encodeState`, testkit runner, network + relay model, naive FugueMax oracle | **10,000** fixed-seed scenarios converge (byte-identical state); every coverage label >= 5%; the 1k gate fails for **every** mutant | **In progress**: core done, gate pending |
 | **2. Sync** | Wire codec + SPEC.md + conformance vectors, Rust relay server, Postgres 18 | TS and Rust vector manifests match; N clients converge against the real server through disconnects and server kills; every acked batch survives a kill | Planned |
 | **3. Canvas** | `@converge/canvas`, renderer, presence, groups, Playwright multi-context E2E | N browser contexts reach the same state hash; acyclic render tree; a 2 s drag of 50 shapes stays within its op budget | Planned |
 | **4. Persistence and undo** | IndexedDB, Web Locks clientId reuse, local undo manager, compactor | To be fixed by an ADR before the phase starts | Planned |
@@ -102,9 +103,10 @@ gaps those reviews found; the 80 findings and how each was resolved are in
 
 What exists in code today:
 
-- `@converge/core`: all public types from ADR 0005; `Doc` construction with injected `rng`, `now`
-  and `clientId`; clientId generation; value canonicalisation (NaN/Infinity rejected, `-0` → `+0`,
-  lone surrogates rejected); UTF-8 key order; Lamport and LWW comparison. Property-tested.
+- `@converge/core`: the full API of ADR 0005 and ADR 0007. FugueMax lists in tree form, LWW maps with
+  nested maps and references, atomic transactions with coalescing and rollback, buffering of
+  out-of-order updates, `change` and `update` events, and a canonical binary state. Property tests cover
+  convergence under reordering, duplicates and reloads, and compare list order with a naive FugueMax.
 - `@converge/testkit`: scenario format v1, a fast-check scenario generator with the small-scope
   replica bias and size mix, a never-throwing scenario validator, a seeded RNG, coverage label
   names, runner and network-model contracts, corpus replay, and a sharded gate placeholder.

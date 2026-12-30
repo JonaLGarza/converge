@@ -56,6 +56,13 @@ export interface DocOptions {
   readonly clientId?: ClientId;
   readonly rng?: Rng;
   readonly now?: Clock;
+  readonly pendingLimits?: PendingLimits;
+}
+
+/** Caps of the buffer for ops with unmet dependencies (ADR 0001 §6, ADR 0007 §7). */
+export interface PendingLimits {
+  readonly ops: number;
+  readonly bytes: number;
 }
 
 /** Opaque tag describing who caused a transaction or update (local UI, network, undo, ...). */
@@ -72,10 +79,14 @@ export interface TxnResult {
   readonly before: ReadonlyMap<ContainerId, ReadonlyMap<string, Value | Absent>>;
 }
 
-/** Result of `doc.applyUpdate` (ADR 0005 §4). */
+/** Result of `doc.applyUpdate` (ADR 0005 §4, ADR 0007 §7). */
 export interface ApplyResult {
+  /** Ops integrated by this call, previously buffered ones included. */
   readonly integrated: number;
+  /** Ops waiting for a dependency after this call. */
   readonly buffered: number;
+  /** The buffer passed its cap and was cleared: resync from `stateVector()`. */
+  readonly overflowed: boolean;
 }
 
 /** List delta in visible-index space (ADR 0005 §5). */

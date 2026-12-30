@@ -7,7 +7,6 @@ import {
   generateClientId,
   isClientId,
   MAX_CLIENT_ID,
-  NotImplementedError,
   nextLamport,
 } from "../src/index.ts";
 
@@ -32,11 +31,6 @@ describe("clientId generation (ADR 0001 §4, ADR 0005 §1)", () => {
     const a = new Doc({ rng: () => 0.25, now: () => 0 });
     const b = new Doc({ rng: () => 0.25, now: () => 0 });
     expect(a.clientId).toBe(b.clientId);
-  });
-
-  it("unimplemented API throws NotImplementedError (phase 1)", () => {
-    const doc = new Doc({ rng: () => 0.5, now: () => 0 });
-    expect(() => doc.getMap("shapes")).toThrow(NotImplementedError);
   });
 });
 
