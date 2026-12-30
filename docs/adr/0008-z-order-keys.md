@@ -1,6 +1,6 @@
 # ADR 0008: Z-order keys
 
-- Status: Proposed (2026-12-30)
+- Status: Accepted (2026-12-30)
 - Phase: 1. Amends ADR 0001 §10. Everything else in it stands.
 
 ## Context

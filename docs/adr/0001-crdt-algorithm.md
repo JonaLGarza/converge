@@ -95,7 +95,7 @@ We choose algorithms with short, published correctness arguments that map direct
    at a position nobody chose.
 10. **Z-order keys.**
     - Fractional keys get a 3-character base-62 random suffix from the **injected RNG**.
-    - Render order is `(zKey, shapeId)`.
+    - Render order is `(zKey, shapeId)`. *Amended by ADR 0008 §1 for keys that split a tie.*
     - The `between(prevShape, nextShape)` helper takes neighbour shapes, not raw keys, and never
       throws. If the neighbours' keys are equal, it widens using the `(zKey, shapeId)` total order.
     - No rebalancing in phase 1. Key length is measured in tests.
