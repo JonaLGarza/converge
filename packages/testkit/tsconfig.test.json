@@ -8,6 +8,6 @@
     "rewriteRelativeImportExtensions": false,
     "types": ["node"]
   },
-  "include": ["test", "gate", "vitest.config.ts", "vitest.gate.config.ts", "gate/*.json"],
+  "include": ["test", "gate", "scripts", "vitest.config.ts", "vitest.gate.config.ts", "gate/*.json"],
   "references": [{ "path": "./tsconfig.json" }, { "path": "../core" }]
 }

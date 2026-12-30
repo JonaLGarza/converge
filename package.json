@@ -19,6 +19,8 @@
     "test": "turbo run test",
     "test:corpus": "pnpm --filter @converge/testkit test:corpus",
     "gate": "turbo run gate",
+    "gate:mutants": "pnpm --filter @converge/testkit gate:mutants",
+    "testkit": "pnpm --filter @converge/testkit testkit",
     "dev": "pnpm --filter @converge/web dev"
   },
   "devDependencies": {

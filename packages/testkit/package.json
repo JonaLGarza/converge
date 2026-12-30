@@ -22,7 +22,9 @@
     "typecheck": "tsc -b tsconfig.test.json",
     "test": "vitest run",
     "test:corpus": "vitest run test/corpus.test.ts",
-    "gate": "vitest run --config vitest.gate.config.ts"
+    "gate": "vitest run --config vitest.gate.config.ts",
+    "gate:mutants": "node --experimental-strip-types scripts/mutants.ts",
+    "testkit": "node --experimental-strip-types --conditions=@converge/source scripts/cli.ts"
   },
   "dependencies": {
     "@converge/core": "workspace:*",
@@ -31,6 +33,8 @@
   "devDependencies": {
     "@types/node": "26.6.12",
     "typescript": "6.0.3",
-    "vitest": "5.1.2"
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "yjs": "13.6.33"
   }
 }

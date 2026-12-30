@@ -36,4 +36,4 @@ export interface Scenario {
 }
 
 /** Bumped whenever the generator changes; re-baselines the PR seed list (ADR 0006 §8). */
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2;
